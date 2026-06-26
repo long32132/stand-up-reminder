@@ -1,0 +1,6 @@
+# 统一行尾，避免跨平台（Windows 开发 / macOS·Linux CI）的 CRLF 噪音。
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary

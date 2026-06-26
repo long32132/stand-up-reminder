@@ -1,0 +1,67 @@
+name: Build & Release
+
+# 打一个 v 开头的标签（如 v1.0.0）即自动构建并发布安装包；
+# 也可在 Actions 页手动触发（workflow_dispatch）只做构建测试。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Build exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name StandUpReminder --icon assets/icon.ico
+          --collect-data ttkbootstrap --paths src src/main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StandUpReminder-windows
+          path: dist/StandUpReminder.exe
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/StandUpReminder.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          pip install pyobjc-framework-Cocoa pyobjc-framework-Quartz
+      - name: Generate macOS icon
+        run: python scripts/make_icons.py
+      - name: Build .app
+        run: >
+          pyinstaller --noconfirm --clean --windowed
+          --name StandUpReminder --icon assets/icon.icns
+          --collect-data ttkbootstrap --paths src src/main.py
+      - name: Zip .app
+        run: cd dist && zip -r StandUpReminder-macos.zip StandUpReminder.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StandUpReminder-macos
+          path: dist/StandUpReminder-macos.zip
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/StandUpReminder-macos.zip
